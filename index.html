@@ -434,9 +434,29 @@
           state.timer.running = true; state.timer.endAt = Date.now() + state.timer.remaining * 1000; save(); renderTimer(); startClock();
         }
       });
-      $('resetTimer').addEventListener('click', () => {
-        stopClock(); state.timer.running = false; state.timer.remaining = state.timer.selected * 60; state.timer.endAt = null; save(); renderTimer(); showToast('عادت الجلسة إلى البداية.');
-      });
+    $('resetTimer').addEventListener('click', () => {
+  if (state.timer.running && state.timer.endAt) {
+    tick();
+  }
+
+  const elapsed = Math.floor(
+    (state.timer.selected * 60 - state.timer.remaining) / 60
+  );
+
+  stopClock();
+  state.timer.running = false;
+  state.timer.remaining = state.timer.selected * 60;
+  state.timer.endAt = null;
+
+  if (elapsed > 0) {
+    state.focusMinutes += elapsed;
+    recordHistory('session', elapsed);
+  }
+
+  save();
+  render();
+  showToast('تم حفظ دقائق التركيز وإعادة الجلسة.');
+});
       $('themeBtn').addEventListener('click', () => {
         state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); save();
       });
