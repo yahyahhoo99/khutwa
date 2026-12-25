@@ -117,6 +117,14 @@
     .primary-btn:hover { background:#edf7f0; }
     .ghost-btn { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); color:white; border-radius:13px; padding:10px 15px; }
     .timer-note { font-size:11px; color:rgba(255,255,255,.7); text-align:center; margin:14px 0 0; }
+
+    .weekly-list { display:grid; gap:10px; }
+    .weekly-row { display:grid; grid-template-columns:78px 1fr 76px; align-items:center; gap:10px; font-size:12px; }
+    .weekly-day { color:var(--muted); }
+    .weekly-track { height:10px; border-radius:999px; background:var(--surface-soft); overflow:hidden; }
+    .weekly-fill { height:100%; width:0; border-radius:999px; background:var(--primary); }
+    .weekly-value { color:var(--muted); text-align:left; font-variant-numeric:tabular-nums; }
+    .weekly-legend { color:var(--muted); font-size:11px; margin-top:12px; }
     .tip-card { background:var(--surface-soft); border:0; box-shadow:none; }
     .tip-icon { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:var(--surface); color:var(--primary); font-size:18px; }
     .tip-card p { margin:0; color:var(--muted); font-size:13px; }
@@ -208,6 +216,14 @@
             <div class="stat"><strong id="minuteStat">0</strong><span>دقائق تركيز</span></div>
           </div>
         </section>
+
+        <section class="card" aria-labelledby="weeklyHeading">
+          <div class="card-head">
+            <div><h2 id="weeklyHeading">إنجازات آخر 7 أيام</h2><div class="sub">تابع تقدّمك يومًا بعد يوم</div></div>
+          </div>
+          <div class="weekly-list" id="weeklyList" aria-live="polite"></div>
+          <div class="weekly-legend">يعرض السجل ما تسجّله من الآن فصاعدًا على هذا الجهاز.</div>
+        </section>
       </div>
 
       <aside class="side-col">
@@ -253,6 +269,7 @@
     (() => {
       'use strict';
       const STORAGE_KEY = 'khutwa_v1';
+      const HISTORY_KEY = 'khutwa_history_v1';
       const todayKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman' }).format(new Date());
       const $ = (id) => document.getElementById(id);
       const defaults = () => ({ day: todayKey(), tasks: [], sessions: 0, focusMinutes: 0, theme: 'light', timer: { selected: 25, remaining: 1500, running: false, endAt: null } });
@@ -285,6 +302,32 @@
       function save() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
         catch (_) { showToast('تعذّر حفظ التغييرات. قد تكون مساحة التخزين ممتلئة.'); }
+      }
+      function readHistory() {
+        try {
+          const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+          return Array.isArray(value) ? value.filter(item => item && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && (item.type === 'task' || item.type === 'session')) : [];
+        } catch (_) { return []; }
+      }
+      function recordHistory(type, minutes = 0) {
+        try {
+          const history = readHistory();
+          history.push({ date: todayKey(), type, minutes: Math.max(0, Number(minutes) || 0) });
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-2000)));
+          renderWeekly();
+        } catch (_) { showToast('تعذّر حفظ سجل الأسبوع على هذا الجهاز.'); }
+      }
+      function renderWeekly() {
+        const history = readHistory();
+        const days = [];
+        for (let offset = 6; offset >= 0; offset--) {
+          const date = new Date(); date.setDate(date.getDate() - offset);
+          const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman' }).format(date);
+          const items = history.filter(item => item.date === key);
+          days.push({ key, label: new Intl.DateTimeFormat('ar-JO', { weekday: 'short' }).format(date), tasks: items.filter(item => item.type === 'task').length, minutes: items.filter(item => item.type === 'session').reduce((sum, item) => sum + item.minutes, 0) });
+        }
+        const max = Math.max(1, ...days.map(day => day.tasks));
+        $('weeklyList').innerHTML = days.map(day => `<div class="weekly-row"><span class="weekly-day">${day.label}</span><div class="weekly-track" title="${day.tasks} مهام مكتملة"><div class="weekly-fill" style="width:${day.tasks / max * 100}%"></div></div><span class="weekly-value">${day.tasks} مهام · ${day.minutes} د</span></div>`).join('');
       }
       function showToast(message) {
         const el = $('toast'); el.textContent = message; el.classList.add('show');
@@ -319,7 +362,7 @@
           row.querySelector('.task-check').addEventListener('change', (event) => {
             const task = state.tasks.find(t => t.id === id); if (!task) return;
             task.done = event.target.checked; save(); render();
-            if (task.done) showToast('تمت المهمة. خطوة إضافية للأمام.');
+            if (task.done) { recordHistory('task'); showToast('تمت المهمة. خطوة إضافية للأمام.'); }
           });
           row.querySelector('.delete-btn').addEventListener('click', () => {
             state.tasks = state.tasks.filter(t => t.id !== id); save(); renderTasks(); renderProgress(); showToast('حُذفت المهمة.');
@@ -357,7 +400,7 @@
           btn.style.opacity = state.timer.running && Number(btn.dataset.minutes) !== state.timer.selected ? '.55' : '1';
         });
       }
-      function render() { renderTasks(); renderProgress(); renderTimer(); }
+      function render() { renderTasks(); renderProgress(); renderTimer(); renderWeekly(); }
       function addTask(title) {
         const clean = title.trim(); if (!clean) return;
         if (state.tasks.length >= 100) { showToast('وصلت للحد الأقصى لمهام اليوم.'); return; }
@@ -372,7 +415,7 @@
       }));
       function finishSession() {
         stopClock(); state.timer.running = false; state.timer.remaining = 0; state.timer.endAt = null;
-        state.sessions += 1; state.focusMinutes += state.timer.selected; save(); render();
+        state.sessions += 1; state.focusMinutes += state.timer.selected; save(); recordHistory('session', state.timer.selected); render();
         showToast('اكتملت جلسة التركيز. خذ استراحة قصيرة.');
       }
       function tick() {
