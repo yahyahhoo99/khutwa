@@ -78,10 +78,43 @@
     .progress-copy { min-width:0; }
     .progress-copy strong { display:block; font-size:17px; }
     .progress-copy span { display:block; font-size:13px; color:var(--muted); margin-top:4px; }
-    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:19px; }
-    .stat { background:var(--surface-soft); border-radius:15px; padding:12px; min-width:0; }
-    .stat strong { display:block; font-size:21px; line-height:1.3; }
-    .stat span { color:var(--muted); font-size:11px; }
+   .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:19px; }
+.stat { background:var(--surface-soft); border-radius:15px; padding:12px; min-width:0; }
+.stat strong { display:block; font-size:21px; line-height:1.3; }
+.stat span { color:var(--muted); font-size:11px; }
+    .daily-goal {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+.daily-goal h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+.daily-goal > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.daily-goal strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.daily-goal progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 7px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  accent-color: var(--primary);
+}
     .task-form { display:flex; gap:8px; margin-bottom:15px; }
     .task-input { flex:1; min-width:0; padding:13px 14px; border:1px solid var(--line); border-radius:14px; background:var(--bg); color:var(--text); outline:none; }
     .task-input:focus { border-color:var(--primary); box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent); }
@@ -215,6 +248,13 @@
             <div class="stat"><strong id="sessionStat">0</strong><span>جلسات تركيز</span></div>
             <div class="stat"><strong id="minuteStat">0</strong><span>دقائق تركيز</span></div>
           </div>
+          <div class="daily-goal">
+  <h3>هدفك اليومي</h3>
+  <div>المهام المكتملة: <strong id="dailyTasksGoal">0 / 3</strong></div>
+  <progress id="dailyTasksProgress" max="3" value="0"></progress>
+  <div>دقائق التركيز: <strong id="dailyMinutesGoal">0 / 30</strong></div>
+  <progress id="dailyMinutesProgress" max="30" value="0"></progress>
+</div>
         </section>
 
         <section class="card" aria-labelledby="weeklyHeading">
@@ -369,26 +409,34 @@
           });
         });
       }
-      function renderProgress() {
-        const total = state.tasks.length;
-        const done = state.tasks.filter(t => t.done).length;
-        const pct = total ? Math.round(done / total * 100) : 0;
-        $('progressRing').style.setProperty('--progress', `${pct}%`);
-        $('progressPercent').textContent = `${pct}%`;
-        $('doneStat').textContent = done;
-        $('sessionStat').textContent = state.sessions;
-        $('minuteStat').textContent = state.focusMinutes;
-        if (!total) {
-          $('progressTitle').textContent = 'كل بداية تُحسب';
-          $('progressMessage').textContent = 'أضف مهمة واحدة لتبدأ تسجيل تقدّمك.';
-        } else if (done === total) {
-          $('progressTitle').textContent = 'أنجزت كل مهامك';
-          $('progressMessage').textContent = 'أحسنت. خذ استراحة تستحقها.';
-        } else {
-          $('progressTitle').textContent = `${done} من ${total} مهام مكتملة`;
-          $('progressMessage').textContent = `${total - done} مهام متبقية. اختر واحدة فقط وابدأ.`;
-        }
-      }
+    function renderProgress() {
+  const total = state.tasks.length;
+  const done = state.tasks.filter(t => t.done).length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+
+  $('progressRing').style.setProperty('--progress', `${pct}%`);
+  $('progressPercent').textContent = `${pct}%`;
+  $('doneStat').textContent = done;
+  $('sessionStat').textContent = state.sessions;
+  $('minuteStat').textContent = state.focusMinutes;
+
+  $('dailyTasksGoal').textContent = `${Math.min(done, 3)} / 3`;
+  $('dailyTasksProgress').value = Math.min(done, 3);
+
+  $('dailyMinutesGoal').textContent = `${Math.min(state.focusMinutes, 30)} / 30`;
+  $('dailyMinutesProgress').value = Math.min(state.focusMinutes, 30);
+
+  if (!total) {
+    $('progressTitle').textContent = 'كل بداية تُحسب';
+    $('progressMessage').textContent = 'أضف مهمة واحدة لتبدأ تسجيل تقدّمك.';
+  } else if (done === total) {
+    $('progressTitle').textContent = 'أنجزت كل مهامك';
+    $('progressMessage').textContent = 'أحسنت. خذ استراحة تستحقها.';
+  } else {
+    $('progressTitle').textContent = `${done} من ${total} مهام مكتملة`;
+    $('progressMessage').textContent = `${total - done} مهام متبقية. اختر واحدة فقط وابدأ.`;
+  }
+}
       function renderTimer() {
         const seconds = Math.max(0, Math.floor(state.timer.remaining));
         $('timerDisplay').textContent = `${String(Math.floor(seconds / 60)).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`;
@@ -434,24 +482,34 @@
           state.timer.running = true; state.timer.endAt = Date.now() + state.timer.remaining * 1000; save(); renderTimer(); startClock();
         }
       });
-    $('resetTimer').addEventListener('click', () => {
-  if (state.timer.running && state.timer.endAt) {
+ $('resetTimer').addEventListener('click', () => {
+  const wasRunning = state.timer.running;
+
+  if (wasRunning && state.timer.endAt) {
     tick();
   }
 
-  const elapsed = Math.floor(
-    (state.timer.selected * 60 - state.timer.remaining) / 60
-  );
+  const completedDuringTick =
+    wasRunning &&
+    !state.timer.running &&
+    state.timer.remaining === 0 &&
+    state.timer.endAt === null;
+
+  if (!completedDuringTick) {
+    const elapsed = Math.floor(
+      (state.timer.selected * 60 - state.timer.remaining) / 60
+    );
+
+    if (elapsed > 0) {
+      state.focusMinutes += elapsed;
+      recordHistory('session', elapsed);
+    }
+  }
 
   stopClock();
   state.timer.running = false;
   state.timer.remaining = state.timer.selected * 60;
   state.timer.endAt = null;
-
-  if (elapsed > 0) {
-    state.focusMinutes += elapsed;
-    recordHistory('session', elapsed);
-  }
 
   save();
   render();
