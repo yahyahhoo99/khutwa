@@ -115,6 +115,16 @@
   overflow: hidden;
   accent-color: var(--primary);
 }
+    #dailyGoalMessage {
+  margin: 14px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
     .task-form { display:flex; gap:8px; margin-bottom:15px; }
     .task-input { flex:1; min-width:0; padding:13px 14px; border:1px solid var(--line); border-radius:14px; background:var(--bg); color:var(--text); outline:none; }
     .task-input:focus { border-color:var(--primary); box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent); }
@@ -254,7 +264,7 @@
   <progress id="dailyTasksProgress" max="3" value="0"></progress>
   <div>دقائق التركيز: <strong id="dailyMinutesGoal">0 / 30</strong></div>
   <progress id="dailyMinutesProgress" max="30" value="0"></progress>
-</div>
+<p id="dailyGoalMessage" hidden></p></div>
         </section>
 
         <section class="card" aria-labelledby="weeklyHeading">
@@ -409,7 +419,7 @@
           });
         });
       }
-    function renderProgress() {
+  function renderProgress() {
   const total = state.tasks.length;
   const done = state.tasks.filter(t => t.done).length;
   const pct = total ? Math.round(done / total * 100) : 0;
@@ -435,6 +445,15 @@
   } else {
     $('progressTitle').textContent = `${done} من ${total} مهام مكتملة`;
     $('progressMessage').textContent = `${total - done} مهام متبقية. اختر واحدة فقط وابدأ.`;
+  }
+
+  const goalMessage = $('dailyGoalMessage');
+
+  if (done >= 3 && state.focusMinutes >= 30) {
+    goalMessage.textContent = 'مبروك! حققت هدفيك اليوميين. إنجاز يستحق التقدير.';
+    goalMessage.hidden = false;
+  } else {
+    goalMessage.hidden = true;
   }
 }
       function renderTimer() {
